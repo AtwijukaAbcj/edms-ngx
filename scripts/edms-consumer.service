@@ -1,0 +1,12 @@
+[Unit]
+Description=EDMS consumer
+Requires=redis.service
+
+[Service]
+User=edms
+Group=edms
+WorkingDirectory=/opt/edms/src
+ExecStart=python3 manage.py document_consumer
+
+[Install]
+WantedBy=multi-user.target

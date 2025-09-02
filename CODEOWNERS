@@ -1,0 +1,10 @@
+/.github/workflows/ @edms/ci-cd
+/docker/ @edms/ci-cd
+/scripts/ @edms/ci-cd
+
+/src-ui/ @edms/frontend
+
+/src/ @edms/backend
+pyproject.toml @edms/backend
+uv.lock @edms/backend
+*.py @edms/backend

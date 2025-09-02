@@ -1,0 +1,12 @@
+[Unit]
+Description=EDMS Celery Beat
+Requires=redis.service
+
+[Service]
+User=edms
+Group=edms
+WorkingDirectory=/opt/edms/src
+ExecStart=celery --app edms beat --loglevel INFO
+
+[Install]
+WantedBy=multi-user.target

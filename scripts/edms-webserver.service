@@ -1,0 +1,29 @@
+[Unit]
+Description=EDMS webserver
+After=network.target
+Wants=network.target
+Requires=redis.service
+#Requires=edms-webserver.socket
+
+[Service]
+User=edms
+Group=edms
+WorkingDirectory=/opt/edms/src
+
+Environment=GRANIAN_HOST=::
+Environment=GRANIAN_PORT=8000
+Environment=GRANIAN_WORKERS=1
+
+ExecStart=/bin/sh -c '\
+  # Host: GRANIAN_HOST -> EDMS_BIND_ADDR -> default \
+  [ -n "$EDMS_BIND_ADDR" ] && export GRANIAN_HOST=$EDMS_BIND_ADDR; \
+  # Port: GRANIAN_PORT -> EDMS_PORT -> default \
+  [ -n "$EDMS_PORT" ] && export GRANIAN_PORT=$EDMS_PORT; \
+  # Workers: GRANIAN_WORKERS -> EDMS_WEBSERVER_WORKERS -> default \
+  [ -n "$EDMS_WEBSERVER_WORKERS" ] && export GRANIAN_WORKERS=$EDMS_WEBSERVER_WORKERS; \
+  # URL path prefix: only set if EDMS_FORCE_SCRIPT_NAME exists \
+  [ -n "$EDMS_FORCE_SCRIPT_NAME" ] && export GRANIAN_URL_PATH_PREFIX=$EDMS_FORCE_SCRIPT_NAME; \
+  exec granian --interface asginl --ws "edms.asgi:application"'
+
+[Install]
+WantedBy=multi-user.target

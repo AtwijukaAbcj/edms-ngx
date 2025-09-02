@@ -1,0 +1,78 @@
+# Docker Compose file for developing EDMS NGX in VSCode DevContainers.
+# This file contains everything EDMS NGX needs to run.
+# EDMS supports amd64, arm, and arm64 hardware.
+# All compose files of EDMS configure it in the following way:
+#
+# - EDMS is (re)started on system boot if it was running before shutdown.
+# - Docker volumes for storing data are managed by Docker.
+# - Folders for importing and exporting files are created in the same directory
+#   as this file and mounted to the correct folders inside the container.
+# - EDMS listens on port 8000.
+#
+# SQLite is used as the database. The SQLite file is stored in the data volume.
+#
+# In addition, this Docker Compose file adds the following optional
+# configurations:
+#
+# - Apache Tika and Gotenberg servers are started with EDMS NGX and EDMS
+#   is configured to use these services. These provide support for consuming
+#   Office documents (Word, Excel, PowerPoint, and their LibreOffice counterparts).
+#
+# This file is intended only to be used through VSCOde devcontainers. See README.md
+# in the folder .devcontainer.
+services:
+  broker:
+    image: docker.io/library/redis:7
+    restart: unless-stopped
+    volumes:
+      - ./redisdata:/data
+  # No ports need to be exposed; the VSCode DevContainer plugin manages them.
+  edms-development:
+    image: edms
+    build:
+      context: ../ # Dockerfile cannot access files from parent directories if context is not set.
+      dockerfile: ./.devcontainer/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - broker
+      - gotenberg
+      - tika
+    volumes:
+      - ..:/usr/src/edms/edms:delegated
+      - ../.devcontainer/vscode:/usr/src/edms/edms/.vscode:delegated # VSCode config files
+      - virtualenv:/usr/src/edms/edms/.venv # Virtual environment persisted in volume
+      - /usr/src/edms/edms/src/documents/static/frontend # Static frontend files exist only in container
+      - /usr/src/edms/edms/src/.pytest_cache
+      - /usr/src/edms/edms/.ruff_cache
+      - /usr/src/edms/edms/htmlcov
+      - /usr/src/edms/edms/.coverage
+      - ./data:/usr/src/edms/edms/data
+      - ./media:/usr/src/edms/edms/media
+      - ./consume:/usr/src/edms/edms/consume
+      - ~/.gitconfig:/usr/src/edms/.gitconfig:ro
+    environment:
+      EDMS_REDIS: redis://broker:6379
+      EDMS_TIKA_ENABLED: 1
+      EDMS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      EDMS_TIKA_ENDPOINT: http://tika:9998
+      EDMS_STATICDIR: ./src/documents/static
+      EDMS_DEBUG: true
+    # Overrides default command so things don't shut down after the process ends.
+    command: /bin/sh -c "chown -R edms:edms /usr/src/edms/edms/src/documents/static/frontend && chown -R edms:edms /usr/src/edms/edms/.ruff_cache && while sleep 1000; do :; done"
+  gotenberg:
+    image: docker.io/gotenberg/gotenberg:8.17
+    restart: unless-stopped
+    # The Gotenberg Chromium route is used to convert .eml files. We do not
+    # want to allow external content like tracking pixels or even JavaScript.
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=file:///tmp/.*"
+  tika:
+    image: docker.io/apache/tika:latest
+    restart: unless-stopped
+volumes:
+  data:
+  media:
+  redisdata:
+  virtualenv:

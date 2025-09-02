@@ -1,0 +1,65 @@
+# Docker Compose file for running edms from the Docker Hub.
+# This file contains everything edms needs to run.
+# EDMS supports amd64, arm and arm64 hardware.
+#
+# All compose files of edms configure edms in the following way:
+#
+# - EDMS is (re)started on system boot, if it was running before shutdown.
+# - Docker volumes for storing data are managed by Docker.
+# - Folders for importing and exporting files are created in the same directory
+#   as this file and mounted to the correct folders inside the container.
+# - EDMS listens on port 8010.
+#
+# In addition to that, this Docker Compose file adds the following optional
+# configurations:
+#
+# - Instead of SQLite (default), PostgreSQL is used as the database server.
+#
+# To install and update edms with this file, do the following:
+#
+# - Open portainer Stacks list and click 'Add stack'
+# - Paste the contents of this file and assign a name, e.g. 'edms'
+# - Upload 'docker-compose.env' by clicking on 'Load variables from .env file'
+# - Modify the environment variables as needed
+# - Click 'Deploy the stack' and wait for it to be deployed
+#
+# For more extensive installation and update instructions, refer to the
+# documentation.
+services:
+  broker:
+    image: docker.io/library/redis:8
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+  db:
+    image: docker.io/library/postgres:17
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: edms
+      POSTGRES_USER: edms
+      POSTGRES_PASSWORD: edms
+  webserver:
+    image: ghcr.io/edms/edms:latest
+    restart: unless-stopped
+    depends_on:
+      - db
+      - broker
+    ports:
+      - "8010:8000"
+    volumes:
+      - data:/usr/src/edms/data
+      - media:/usr/src/edms/media
+      - ./export:/usr/src/edms/export
+      - ./consume:/usr/src/edms/consume
+    environment:
+      EDMS_REDIS: redis://broker:6379
+      EDMS_DBHOST: db
+    env_file:
+      - stack.env
+volumes:
+  data:
+  media:
+  pgdata:
+  redisdata:
